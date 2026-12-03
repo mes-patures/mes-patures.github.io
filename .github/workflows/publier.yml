@@ -126,12 +126,14 @@ jobs:
           lire /.well-known/assetlinks.json 'delegate_permission/common.get_login_creds'
           grep -qi '^content-type: application/json' "$RUNNER_TEMP/entetes" || { echo "::error::la déclaration est servie sans le type application/json"; exit 1; }
           [ "$(jq -cS . "$RUNNER_TEMP/lu")" = "$(jq -cS . site/.well-known/assetlinks.json)" ] || { echo "::error::la déclaration servie diffère de celle du dépôt"; exit 1; }
-          # Ce que Google en lit (API Digital Asset Links) : dit, jamais
+          # Ce que Google en lit (API Digital Asset Links, méthode
+          # assetlinks:check, paramètres en camelCase) : dit, jamais
           # bloquant, Google pouvant tarder à relire.
           fp=$(jq -r '.[0].target.sha256_cert_fingerprints[0]' site/.well-known/assetlinks.json)
-          google=$(curl -sS --max-time 30 "https://digitalassetlinks.googleapis.com/v1/statements:check?source.web.site=$racine&relation=delegate_permission/common.get_login_creds&target.android_app.package_name=$PAQUET&target.android_app.certificate.sha256_fingerprint=$fp" || true)
+          google=$(curl -sS --max-time 30 "https://digitalassetlinks.googleapis.com/v1/assetlinks:check?source.web.site=$racine&relation=delegate_permission/common.get_login_creds&target.androidApp.packageName=$PAQUET&target.androidApp.certificate.sha256Fingerprint=$fp" || true)
           relie=$(printf '%s' "$google" | jq -r '.linked // false' 2>/dev/null || echo inconnu)
-          [ "$relie" = true ] || echo "::notice::Google ne lit pas encore le lien (réponse : $google) ; il le relira de lui-même, rien n'est à refaire."
+          relie=${relie:-inconnu}
+          [ "$relie" = true ] || echo "::notice::Google ne lit pas encore le lien (réponse : $(printf '%s' "$google" | tr -s '\n\r\t' '   ' | cut -c1-200)) ; il le relira de lui-même, rien n'est à refaire."
           echo "site : $racine/ ; version $VERSION ; lien lu par Google : $relie"
           {
             echo "### Site publié : $racine/"
