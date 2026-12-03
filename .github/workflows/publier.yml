@@ -74,7 +74,7 @@ jobs:
           rm -rf _site && mkdir _site
           cp -r "$web/." _site/
           cp -r site/. _site/
-          { cmp -s "$al" _site/.well-known/assetlinks.json && test -s _site/robots.txt; } || { echo "::error::déclaration ou robots.txt absents du site assemblé"; exit 1; }
+          { cmp -s "$al" _site/.well-known/assetlinks.json && test -s _site/robots.txt && test -s _site/confidentialite/index.html; } || { echo "::error::déclaration, robots.txt ou politique de confidentialité absents du site assemblé"; exit 1; }
           echo "site assemblé : $(jq -r '.version + "+" + .build_number' _site/version.json), $(du -sh _site | cut -f1)"
 
       - uses: actions/upload-pages-artifact@v3
@@ -123,6 +123,12 @@ jobs:
           [ "$(jq -r .version "$RUNNER_TEMP/lu")" = "$VERSION" ] || { echo "::error::le site sert la version $(jq -r .version "$RUNNER_TEMP/lu"), attendu $VERSION"; exit 1; }
           lire / 'flutter_bootstrap.js'
           lire /robots.txt 'Disallow: /'
+          # La politique de confidentialité (adresse publique écrite dans le
+          # texte) : attendue par son empreinte, puis la page du dépôt, octet
+          # pour octet.
+          empreinte=$(grep -oE 'empreinte SHA-256 du texte [0-9a-f]{64}' site/confidentialite/index.html)
+          lire /confidentialite/ "$empreinte"
+          cmp -s "$RUNNER_TEMP/lu" site/confidentialite/index.html || { echo "::error::la politique servie diffère de celle du dépôt"; exit 1; }
           lire /.well-known/assetlinks.json 'delegate_permission/common.get_login_creds'
           grep -qi '^content-type: application/json' "$RUNNER_TEMP/entetes" || { echo "::error::la déclaration est servie sans le type application/json"; exit 1; }
           [ "$(jq -cS . "$RUNNER_TEMP/lu")" = "$(jq -cS . site/.well-known/assetlinks.json)" ] || { echo "::error::la déclaration servie diffère de celle du dépôt"; exit 1; }
@@ -139,5 +145,6 @@ jobs:
             echo "### Site publié : $racine/"
             echo "- version servie : $VERSION"
             echo "- déclaration : $racine/.well-known/assetlinks.json (application/json, sans redirection, identique au dépôt)"
+            echo "- politique de confidentialité : $racine/confidentialite/ (identique au dépôt)"
             echo "- lien lu par Google (Digital Asset Links) : $relie"
           } >> "$GITHUB_STEP_SUMMARY"
