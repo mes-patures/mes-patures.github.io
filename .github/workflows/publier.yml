@@ -1,0 +1,141 @@
+name: publier
+
+# Le site HTTPS de Pâtures (https://mes-patures.github.io/ ;
+# docs/SITE-HTTPS.md du dépôt de Pâtures, dont ce dépôt est la copie du
+# dossier pages/) : la
+# version web d'une version DÉJÀ LIVRÉE (Patures-web-X.Y.Z.zip, bucket
+# public apk-releases) et la déclaration qui relie ce site à l'application
+# Android (site/.well-known/assetlinks.json, Digital Asset Links : Google
+# peut proposer sur l'un les mots de passe enregistrés sur l'autre). Rien
+# n'est construit ici, aucun secret : le flux télécharge, contrôle,
+# assemble, publie, puis relit ce que le site sert. Un contrôle qui échoue
+# arrête tout ; avant la publication, rien n'est changé en ligne.
+#
+# Lancement : Actions → publier → Run workflow, avec la version (X.Y.Z)
+# livrée par les flux android et web du dépôt de Pâtures.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version déjà livrée (X.Y.Z)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  DEPOT: https://nufuzhwedngwutvbrtqu.supabase.co/storage/v1/object/public/apk-releases
+  PAQUET: app.patures.patures
+
+jobs:
+  assembler:
+    name: Télécharger, contrôler, assembler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: La version livrée, contrôlée, assemblée avec la déclaration
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -e
+          echo "$VERSION" | grep -qxE '[0-9]+\.[0-9]+\.[0-9]+' || { echo "::error::version attendue X.Y.Z, reçu « $VERSION »"; exit 1; }
+          t="$RUNNER_TEMP/livraison" && rm -rf "$t" && mkdir -p "$t"
+          curl -fsS --retry 3 -o "$t/web.zip" "$DEPOT/Patures-web-$VERSION.zip" || { echo "::error::Patures-web-$VERSION.zip absent du bucket : version pas livrée par le flux web ?"; exit 1; }
+          curl -fsS --retry 3 -o "$t/app.apk" "$DEPOT/Patures-$VERSION-arm64.apk" || { echo "::error::Patures-$VERSION-arm64.apk absente du bucket : version pas livrée par le flux android ?"; exit 1; }
+          sha256sum "$t/web.zip" "$t/app.apk"
+          # La déclaration du dépôt : une seule, ce paquet, une empreinte lisible.
+          al=site/.well-known/assetlinks.json
+          jq -e --arg p "$PAQUET" 'length == 1 and .[0].relation == ["delegate_permission/common.get_login_creds"] and .[0].target.namespace == "android_app" and .[0].target.package_name == $p and (.[0].target.sha256_cert_fingerprints | length) == 1' "$al" > /dev/null || { echo "::error::$al ne déclare pas exactement $PAQUET et une empreinte"; exit 1; }
+          epinglee=$(jq -r '.[0].target.sha256_cert_fingerprints[0]' "$al" | tr -d ':' | tr 'A-F' 'a-f')
+          echo "$epinglee" | grep -qxE '[0-9a-f]{64}' || { echo "::error::empreinte illisible dans $al"; exit 1; }
+          # L'APK de la même version : ce paquet, cette version, signée par la
+          # clé que le site déclare.
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          verif=$("$bt/apksigner" verify --print-certs "$t/app.apk")
+          empreintes=$(echo "$verif" | grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' | awk '{print $4}' | sort -u)
+          [ "$empreintes" = "$epinglee" ] || { echo "::error::l'APK $VERSION est signée par « $empreintes », le site déclare $epinglee : rien n'est publié"; exit 1; }
+          "$bt/aapt2" dump badging "$t/app.apk" | head -1 | grep -q "package: name='$PAQUET' versionCode='[0-9]*' versionName='$VERSION'" || { echo "::error::l'APK ne porte pas $PAQUET $VERSION"; exit 1; }
+          # Le paquet web : archive saine, même version, site complet, aucun
+          # service worker de cache (un visiteur garderait une ancienne version).
+          unzip -tq "$t/web.zip"
+          unzip -q "$t/web.zip" -d "$t/paquet"
+          web="$t/paquet/Patures-web-$VERSION/web"
+          { test -s "$web/index.html" && test -s "$web/main.dart.js"; } || { echo "::error::site incomplet dans le paquet (index.html, main.dart.js)"; exit 1; }
+          lu=$(jq -r '.version' "$web/version.json")
+          [ "$lu" = "$VERSION" ] || { echo "::error::le paquet porte la version $lu, attendu $VERSION"; exit 1; }
+          if [ -e "$web/flutter_service_worker.js" ] && grep -q 'RESOURCES' "$web/flutter_service_worker.js"; then echo "::error::service worker de cache dans le paquet"; exit 1; fi
+          rm -rf _site && mkdir _site
+          cp -r "$web/." _site/
+          cp -r site/. _site/
+          { cmp -s "$al" _site/.well-known/assetlinks.json && test -s _site/robots.txt; } || { echo "::error::déclaration ou robots.txt absents du site assemblé"; exit 1; }
+          echo "site assemblé : $(jq -r '.version + "+" + .build_number' _site/version.json), $(du -sh _site | cut -f1)"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publier:
+    name: Publier, puis relire le site
+    needs: assembler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: deploiement
+        uses: actions/deploy-pages@v4
+
+      - name: Ce que le site sert
+        env:
+          VERSION: ${{ inputs.version }}
+          URL: ${{ steps.deploiement.outputs.page_url }}
+        run: |
+          set -e
+          racine=$(printf '%s' "$URL" | sed -E 's#^(https://[^/]+).*$#\1#')
+          [ "${URL%/}" = "$racine" ] || { echo "::error::site servi sous $URL, pas à la racine de $racine : la déclaration n'y serait pas lue (le dépôt doit s'appeler <organisation>.github.io)"; exit 1; }
+          # Un chemin servi en 200, sans redirection, avec le texte attendu ;
+          # deux minutes au plus (cache de GitHub Pages) ; un repère neuf par
+          # requête.
+          lire() {
+            for i in $(seq 1 24); do
+              code=$(curl -sS -o "$RUNNER_TEMP/lu" -D "$RUNNER_TEMP/entetes" -w '%{http_code}' "$racine$1?v=$GITHUB_RUN_ID-$i" || true)
+              if [ "$code" = 200 ] && grep -qF -- "$2" "$RUNNER_TEMP/lu"; then return 0; fi
+              sleep 5
+            done
+            echo "::error::$racine$1 : réponse $code, ou « $2 » absent"
+            return 1
+          }
+          lire /version.json "\"$VERSION\""
+          [ "$(jq -r .version "$RUNNER_TEMP/lu")" = "$VERSION" ] || { echo "::error::le site sert la version $(jq -r .version "$RUNNER_TEMP/lu"), attendu $VERSION"; exit 1; }
+          lire / 'flutter_bootstrap.js'
+          lire /robots.txt 'Disallow: /'
+          lire /.well-known/assetlinks.json 'delegate_permission/common.get_login_creds'
+          grep -qi '^content-type: application/json' "$RUNNER_TEMP/entetes" || { echo "::error::la déclaration est servie sans le type application/json"; exit 1; }
+          [ "$(jq -cS . "$RUNNER_TEMP/lu")" = "$(jq -cS . site/.well-known/assetlinks.json)" ] || { echo "::error::la déclaration servie diffère de celle du dépôt"; exit 1; }
+          # Ce que Google en lit (API Digital Asset Links) : dit, jamais
+          # bloquant, Google pouvant tarder à relire.
+          fp=$(jq -r '.[0].target.sha256_cert_fingerprints[0]' site/.well-known/assetlinks.json)
+          google=$(curl -sS --max-time 30 "https://digitalassetlinks.googleapis.com/v1/statements:check?source.web.site=$racine&relation=delegate_permission/common.get_login_creds&target.android_app.package_name=$PAQUET&target.android_app.certificate.sha256_fingerprint=$fp" || true)
+          relie=$(printf '%s' "$google" | jq -r '.linked // false' 2>/dev/null || echo inconnu)
+          [ "$relie" = true ] || echo "::notice::Google ne lit pas encore le lien (réponse : $google) ; il le relira de lui-même, rien n'est à refaire."
+          echo "site : $racine/ ; version $VERSION ; lien lu par Google : $relie"
+          {
+            echo "### Site publié : $racine/"
+            echo "- version servie : $VERSION"
+            echo "- déclaration : $racine/.well-known/assetlinks.json (application/json, sans redirection, identique au dépôt)"
+            echo "- lien lu par Google (Digital Asset Links) : $relie"
+          } >> "$GITHUB_STEP_SUMMARY"

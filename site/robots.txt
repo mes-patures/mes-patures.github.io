@@ -1,0 +1,5 @@
+# Pâtures : aucune page à indexer ; seule la déclaration qui relie le site
+# à l'application Android reste lisible par les robots.
+User-agent: *
+Allow: /.well-known/
+Disallow: /

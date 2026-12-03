@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.patures.patures",
+      "sha256_cert_fingerprints": [
+        "3F:10:79:61:A3:A4:A0:40:FB:51:C2:12:1D:80:0E:28:B6:1A:5B:68:91:14:96:28:A5:56:D8:90:FB:A7:E0:CC"
+      ]
+    }
+  }
+]

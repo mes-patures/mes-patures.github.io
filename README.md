@@ -1,1 +1,16 @@
 # mes-patures.github.io
+
+Le site HTTPS de Pâtures : https://mes-patures.github.io/
+
+- La version web de Pâtures, d'une version déjà livrée (paquet
+  `Patures-web-X.Y.Z.zip` du projet), publiée par le flux « publier »
+  (Actions → publier → Run workflow → la version).
+- `site/.well-known/assetlinks.json` : la déclaration qui relie ce site à
+  l'application Android Pâtures (`app.patures.patures`, certificat de
+  signature épinglé), pour que Google puisse proposer sur l'un les mots de
+  passe enregistrés sur l'autre.
+- `site/robots.txt` : aucune indexation par les moteurs de recherche.
+
+Aucun code source ici, aucun secret. Ce dépôt est la copie du dossier
+`pages/` du dépôt de Pâtures (`docs/SITE-HTTPS.md`) : c'est là qu'il se
+modifie.
