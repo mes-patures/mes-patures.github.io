@@ -13,6 +13,11 @@ Le site HTTPS de Pâtures : https://mes-patures.github.io/
   Pâtures (https://mes-patures.github.io/confidentialite/), faite du même
   texte que celui de l'application (`assets/juridique/confidentialite.md`
   du dépôt de Pâtures ; un banc refuse tout écart).
+- `site/telecharger/index.html` : la page de téléchargement de l'APK
+  (https://mes-patures.github.io/telecharger/), un modèle que le flux
+  « publier » remplit avec la version publiée, la taille et l'empreinte de
+  l'APK qu'il vient de contrôler. Son adresse, sans « .apk », s'envoie là
+  où un lien direct vers le fichier est bloqué (courriel).
 - `site/robots.txt` : aucune indexation par les moteurs de recherche, sauf
   la déclaration et la politique.
 

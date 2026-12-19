@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<title>Télécharger Pâtures</title>
+<style>
+:root{color-scheme:light dark;--fond:#fff;--texte:#1d2320;--doux:#5b6660;--trait:#d9dfdb;--vert:#2e6b3f;--vert-fonce:#245632}
+@media (prefers-color-scheme:dark){:root{--fond:#121614;--texte:#e3e8e5;--doux:#9aa59f;--trait:#2c3430}}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:40rem;margin:0 auto;padding:1.5rem 1rem 3rem}
+h1{font-size:1.6rem;line-height:1.25}
+h2{font-size:1.2rem;line-height:1.3;margin-top:2rem;padding-top:1rem;border-top:1px solid var(--trait)}
+p,li{overflow-wrap:break-word}
+.bouton{display:inline-block;margin:.5rem 0;padding:.9rem 1.4rem;border-radius:.6rem;background:var(--vert);color:#fff;font-weight:600;font-size:1.1rem;text-decoration:none}
+.bouton:hover,.bouton:focus{background:var(--vert-fonce)}
+footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--trait);color:var(--doux);font-size:.85rem;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Télécharger Pâtures</h1>
+<p>L'application Pâtures pour Android, version <strong>@@VERSION@@</strong> (téléphones 64 bits ; fichier de @@TAILLE@@ Mo).</p>
+<p><a class="bouton" href="https://nufuzhwedngwutvbrtqu.supabase.co/storage/v1/object/public/apk-releases/Patures-@@VERSION@@-arm64.apk">Télécharger l'application</a></p>
+<h2>Installer</h2>
+<ol>
+<li>Touchez « Télécharger l'application » depuis le téléphone.</li>
+<li>Ouvrez le fichier téléchargé (la notification du téléchargement, ou l'application Fichiers, dossier Téléchargements).</li>
+<li>Si Android le demande, autorisez l'installation depuis cette source (le navigateur ou Fichiers), puis revenez au fichier.</li>
+<li>Touchez « Installer ». Une version déjà installée est mise à jour sans rien perdre : inutile de la désinstaller.</li>
+</ol>
+<h2>Sur un ordinateur</h2>
+<p>La version web s'ouvre sans rien installer : <a href="/">mes-patures.github.io</a>. La politique de confidentialité : <a href="/confidentialite/">mes-patures.github.io/confidentialite</a>.</p>
+<footer>Fichier signé par la clé de Pâtures, contrôlé avant la publication de cette page ; empreinte SHA-256 de l'APK : @@SHA256@@.</footer>
+</main>
+</body>
+</html>
