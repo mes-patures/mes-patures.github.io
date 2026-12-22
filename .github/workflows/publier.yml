@@ -20,6 +20,9 @@ on:
       version:
         description: "Version déjà livrée (X.Y.Z)"
         required: true
+      sha256_web:
+        description: "SHA-256 du paquet web, lu au résumé du flux web (64 signes)"
+        required: true
 
 permissions:
   contents: read
@@ -43,13 +46,18 @@ jobs:
       - name: La version livrée, contrôlée, assemblée avec la déclaration
         env:
           VERSION: ${{ inputs.version }}
+          SHA256_WEB: ${{ inputs.sha256_web }}
         run: |
           set -e
           echo "$VERSION" | grep -qxE '[0-9]+\.[0-9]+\.[0-9]+' || { echo "::error::version attendue X.Y.Z, reçu « $VERSION »"; exit 1; }
+          echo "$SHA256_WEB" | grep -qxE '[0-9a-f]{64}' || { echo "::error::sha256_web attendu : les 64 signes de l'empreinte donnée par le résumé du flux web"; exit 1; }
           t="$RUNNER_TEMP/livraison" && rm -rf "$t" && mkdir -p "$t"
           curl -fsS --retry 3 -o "$t/web.zip" "$DEPOT/Patures-web-$VERSION.zip" || { echo "::error::Patures-web-$VERSION.zip absent du bucket : version pas livrée par le flux web ?"; exit 1; }
           curl -fsS --retry 3 -o "$t/app.apk" "$DEPOT/Patures-$VERSION-arm64.apk" || { echo "::error::Patures-$VERSION-arm64.apk absente du bucket : version pas livrée par le flux android ?"; exit 1; }
           sha256sum "$t/web.zip" "$t/app.apk"
+          # Le paquet web n'est assemblé que s'il est, octet pour octet, celui que
+          # le flux web a construit (l'APK, signée, est contrôlée plus bas).
+          [ "$(sha256sum "$t/web.zip" | cut -d' ' -f1)" = "$SHA256_WEB" ] || { echo "::error::le paquet web du bucket n'est pas celui du flux web (empreinte attendue $SHA256_WEB) : rien n'est publié"; exit 1; }
           # La déclaration du dépôt : une seule, ce paquet, une empreinte lisible.
           al=site/.well-known/assetlinks.json
           jq -e --arg p "$PAQUET" 'length == 1 and .[0].relation == ["delegate_permission/common.get_login_creds"] and .[0].target.namespace == "android_app" and .[0].target.package_name == $p and (.[0].target.sha256_cert_fingerprints | length) == 1' "$al" > /dev/null || { echo "::error::$al ne déclare pas exactement $PAQUET et une empreinte"; exit 1; }
