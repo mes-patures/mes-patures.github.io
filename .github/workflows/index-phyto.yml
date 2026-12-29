@@ -1,0 +1,60 @@
+name: index phyto
+
+# Les éditions de l'index phytosanitaire de Pâtures (docs/INDEX-PHYTO.md du
+# dépôt de Pâtures, dont ce dépôt est la copie du dossier pages/). Chaque
+# matin, relit le catalogue E-Phy de l'Anses sur data.gouv.fr (Licence
+# Ouverte, une édition par semaine), le contrôle, et pousse trois fichiers
+# JSON sur la branche « ephy-v1 », qui ne contient qu'eux. L'application y
+# demande une fois par jour au plus s'il existe une édition plus récente que
+# la sienne. Le site publié n'est pas touché ; aucun secret. Un contrôle qui
+# échoue arrête tout : la dernière édition reste.
+#
+# Lancement à la main : Actions → index phyto → Run workflow.
+
+on:
+  schedule:
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ephy-v1
+  cancel-in-progress: false
+
+jobs:
+  editer:
+    name: Lire, contrôler, pousser l'édition
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: L'édition de l'Anses, si elle est nouvelle
+        run: |
+          set -euo pipefail
+          cp outils/index_phyto.py "$RUNNER_TEMP/index_phyto.py"
+          # 0 : la branche existe ; 2 : pas encore ; autre : dépôt injoignable.
+          existe=0
+          git ls-remote --exit-code origin refs/heads/ephy-v1 || existe=$?
+          case "$existe" in
+            0) git fetch --no-tags --depth=1 origin refs/heads/ephy-v1
+               git switch -c ephy-v1 FETCH_HEAD ;;
+            2) git switch --orphan ephy-v1 ;;
+            *) echo "::error::branche ephy-v1 illisible : rien n'est changé"; exit 1 ;;
+          esac
+          python3 -I "$RUNNER_TEMP/index_phyto.py" .
+          git add -- index.json manifeste.json origine.json
+          if git diff --cached --quiet; then
+            echo "Édition inchangée."
+            exit 0
+          fi
+          jour=$(python3 -I -c 'import json; print(json.load(open("manifeste.json"))["date"])')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Index phytosanitaire : édition du $jour"
+          git push origin HEAD:refs/heads/ephy-v1

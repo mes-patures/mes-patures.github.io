@@ -20,7 +20,14 @@ Le site HTTPS de Pâtures : https://mes-patures.github.io/
   où un lien direct vers le fichier est bloqué (courriel).
 - `site/robots.txt` : aucune indexation par les moteurs de recherche, sauf
   la déclaration et la politique.
+- `outils/index_phyto.py` et le flux « index phyto » : l'index des produits
+  phytosanitaires autorisés, fait chaque semaine du catalogue E-Phy de
+  l'Anses (« Données E-Phy – Anses », Licence Ouverte, data.gouv.fr). Il est
+  sur la branche `ephy-v1`, qui ne contient que lui ; l'application y
+  cherche la dernière édition. Il aide à reconnaître un produit : l'usage
+  autorisé, la dose et les délais se lisent sur l'étiquette et sur
+  https://ephy.anses.fr/.
 
-Aucun code source ici, aucun secret. Ce dépôt est la copie du dossier
-`pages/` du dépôt de Pâtures (`docs/SITE-HTTPS.md`) : c'est là qu'il se
-modifie.
+Aucun code de l'application ici, aucun secret. Ce dépôt est la copie du
+dossier `pages/` du dépôt de Pâtures (`docs/SITE-HTTPS.md`) : c'est là qu'il
+se modifie.
