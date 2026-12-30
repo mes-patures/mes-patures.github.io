@@ -18,6 +18,10 @@ Le site HTTPS de Pâtures : https://mes-patures.github.io/
   « publier » remplit avec la version publiée, la taille et l'empreinte de
   l'APK qu'il vient de contrôler. Son adresse, sans « .apk », s'envoie là
   où un lien direct vers le fichier est bloqué (courriel).
+- `versions.json` (https://mes-patures.github.io/versions.json), que le flux
+  « publier » écrit d'après l'APK contrôlée : la dernière version publiée,
+  sa taille et son empreinte, une entrée par plateforme. L'application
+  Android la lit pour proposer sa mise à jour.
 - `site/robots.txt` : aucune indexation par les moteurs de recherche, sauf
   la déclaration et la politique.
 - `outils/index_phyto.py` et le flux « index phyto » : l'index des produits

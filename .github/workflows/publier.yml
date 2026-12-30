@@ -91,6 +91,20 @@ jobs:
           sed -i -e "s/@@VERSION@@/$VERSION/g" -e "s/@@TAILLE@@/$taille/g" -e "s/@@SHA256@@/$sha/g" _site/telecharger/index.html
           if grep -q '@@' _site/telecharger/index.html; then echo "::error::marqueur resté dans la page de téléchargement"; exit 1; fi
           grep -qF "Patures-$VERSION-arm64.apk" _site/telecharger/index.html || { echo "::error::la page de téléchargement ne mène pas à l'APK $VERSION"; exit 1; }
+          # Ce que l'application lit pour proposer sa mise à jour
+          # (/versions.json) : une entrée par plateforme, lue dans l'APK
+          # contrôlée ci-dessus. Aucune adresse n'y est écrite : l'application
+          # ne télécharge que du bucket des livraisons. La version web se
+          # compare à version.json, celle du paquet.
+          "$bt/aapt2" dump badging "$t/app.apk" > "$t/badging"
+          jq -ne --rawfile b "$t/badging" --arg version "$VERSION" --arg sha256 "$sha" --argjson octets "$(stat -c %s "$t/app.apk")" '
+            {schema: 1, android: {
+              version: $version,
+              code: ($b | capture("versionCode=.(?<n>[0-9]+)").n | tonumber),
+              octets: $octets,
+              sha256: $sha256,
+              sdk_min: ($b | capture("(^|\n)(minS|s)dkVersion:.(?<n>[0-9]+)").n | tonumber)
+            }}' > _site/versions.json || { echo "::error::code de version ou Android minimal illisible dans l'APK $VERSION"; exit 1; }
           echo "site assemblé : $(jq -r '.version + "+" + .build_number' _site/version.json), $(du -sh _site | cut -f1)"
 
       - uses: actions/upload-pages-artifact@v3
@@ -147,6 +161,11 @@ jobs:
           cmp -s "$RUNNER_TEMP/lu" site/confidentialite/index.html || { echo "::error::la politique servie diffère de celle du dépôt"; exit 1; }
           # La page de téléchargement : l'APK de la version publiée.
           lire /telecharger/ "Patures-$VERSION-arm64.apk"
+          # Ce que l'application lit pour proposer sa mise à jour : cette
+          # version, et l'empreinte que montre la page de téléchargement.
+          lire /versions.json "\"$VERSION\""
+          jq -e --arg v "$VERSION" '.schema == 1 and .android.version == $v' "$RUNNER_TEMP/lu" > /dev/null || { echo "::error::versions.json ne dit pas l'APK $VERSION"; exit 1; }
+          lire /telecharger/ "$(jq -r .android.sha256 "$RUNNER_TEMP/lu")"
           lire /.well-known/assetlinks.json 'delegate_permission/common.get_login_creds'
           grep -qi '^content-type: application/json' "$RUNNER_TEMP/entetes" || { echo "::error::la déclaration est servie sans le type application/json"; exit 1; }
           [ "$(jq -cS . "$RUNNER_TEMP/lu")" = "$(jq -cS . site/.well-known/assetlinks.json)" ] || { echo "::error::la déclaration servie diffère de celle du dépôt"; exit 1; }
@@ -165,5 +184,6 @@ jobs:
             echo "- déclaration : $racine/.well-known/assetlinks.json (application/json, sans redirection, identique au dépôt)"
             echo "- politique de confidentialité : $racine/confidentialite/ (identique au dépôt)"
             echo "- téléchargement de l'APK $VERSION : $racine/telecharger/"
+            echo "- mise à jour proposée par l'application : $racine/versions.json"
             echo "- lien lu par Google (Digital Asset Links) : $relie"
           } >> "$GITHUB_STEP_SUMMARY"
