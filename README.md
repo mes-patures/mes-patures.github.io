@@ -31,6 +31,9 @@ Le site HTTPS de Pâtures : https://mes-patures.github.io/
   cherche la dernière édition. Il aide à reconnaître un produit : l'usage
   autorisé, la dose et les délais se lisent sur l'étiquette et sur
   https://ephy.anses.fr/.
+- La branche `sons` : le fichier que l'application télécharge, à la demande,
+  pour reconnaître un animal au son. Sa licence et ce qui y a été changé y sont
+  dits.
 
 Aucun code de l'application ici, aucun secret. Ce dépôt est la copie du
 dossier `pages/` du dépôt de Pâtures (`docs/SITE-HTTPS.md`) : c'est là qu'il
